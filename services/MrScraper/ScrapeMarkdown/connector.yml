@@ -1,0 +1,110 @@
+apiVersion: v1
+kind: Action
+id: scrape-markdown
+serviceId: mrscraper
+active: true
+metadata:
+  name: Scrape Markdown
+  description: Retrieve a page as clean Markdown. Browser rendering is optional.
+  quickHelp: readme.md
+configuration:
+  - title: Page
+    items:
+      - label: URL
+        required: true
+        helpText: Absolute HTTP or HTTPS URL of the page to process.
+        variable: url
+        type: text
+        placeholder: https://example.com
+  - title: Options
+    collapsed: true
+    items:
+      - label: Browser Rendering
+        required: false
+        helpText: 'Whether to load the page in a browser: true enables it, false disables it unless required. Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true.'
+        variable: browserRendering
+        type: select
+        defaultValue: omit
+        selectOptions:
+          options:
+            - label: Omit
+              value: omit
+            - label: 'True'
+              value: 'true'
+            - label: 'False'
+              value: 'false'
+      - label: Timeout (Seconds)
+        required: false
+        helpText: Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages.
+        variable: timeout
+        type: text
+        defaultValue: '300'
+        placeholder: '300'
+      - label: Warm Start
+        required: false
+        helpText: Warm up session before going directly to the target URL.
+        variable: warmStart
+        type: select
+        defaultValue: 'false'
+        selectOptions:
+          options:
+            - label: 'False'
+              value: 'false'
+            - label: 'True'
+              value: 'true'
+      - label: Block Resources
+        required: false
+        helpText: Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth usage.
+        variable: blockResources
+        type: select
+        defaultValue: 'false'
+        selectOptions:
+          options:
+            - label: 'False'
+              value: 'false'
+            - label: 'True'
+              value: 'true'
+      - label: Wait For Selector
+        required: false
+        helpText: Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true.
+        variable: waitForSelector
+        type: text
+        placeholder: body
+      - label: Geo Code
+        required: false
+        helpText: Two-letter country code to load the page from, sent in lowercase.
+        variable: geoCode
+        type: text
+        placeholder: us
+      - label: Max Age (Milliseconds)
+        required: false
+        helpText: Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape.
+        variable: maxAge
+        type: text
+        defaultValue: '0'
+        placeholder: '0'
+      - label: Max Retries
+        required: false
+        helpText: Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit.
+        variable: maxRetries
+        type: text
+        placeholder: '3'
+      - label: Token Cap
+        required: false
+        helpText: Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit.
+        variable: tokenCap
+        type: text
+        placeholder: '20'
+      - label: Cookies
+        required: false
+        helpText: Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache.
+        variable: cookies
+        type: text
+        placeholder: cookie_name=value
+  - title: Output
+    items:
+      - label: Output Variable
+        required: true
+        helpText: Variable name to store the API response, the page as Markdown text.
+        variable: outputVariable
+        type: outputVariableName

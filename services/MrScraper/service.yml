@@ -4,11 +4,11 @@ kind: ServiceDefinition
 id: mrscraper
 metadata:
   name: MrScraper
-  description: Fetch web pages as Markdown, HTML or screenshots and search Google with an API built for AI agents
+  description: Scrape web pages as HTML, Markdown, screenshots, brand data or structured JSON, search the web, and check your account status
   icon: https://raw.githubusercontent.com/mrscraper-com/mrscraper-claude-plugin/main/plugins/mrscraper/assets/mrscraper-plugin-logo.png
 configuration:
   - id: apiKey
     type: apiKey
     name: API Key
-    description: 'Your MrScraper API key. You can create one at: https://app.mrscraper.com/api-tokens'
+    description: 'API key used to authenticate the request. It is sent in the x-api-token header, never in the URL. You can create one at: https://app.mrscraper.com/api-tokens'
     placeholder: Paste your MrScraper API key

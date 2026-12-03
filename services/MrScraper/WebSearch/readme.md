@@ -1,65 +1,47 @@
 # Web Search - MrScraper
 
-This connector searches Google with MrScraper and saves the results. By default it returns parsed results, including the organic results with their rank, title, link and description.
+Search the web and return ranked results with titles, URLs, descriptions, and sources.
 
 ## What You'll Need
 
-- A MrScraper API key, configured in the MrScraper service settings. You can create one at [app.mrscraper.com/api-tokens](https://app.mrscraper.com/api-tokens).
+- A MrScraper API key, configured in the MrScraper service settings. You can create one at [app.mrscraper.com/api-tokens](https://app.mrscraper.com/api-tokens). The key is sent in the `x-api-token` header, never in the URL.
 
 ## Configuration
 
 ### Search
 
-- **Query**: The search terms, for example `best web scraping tools`.
-- **Region** (optional): A two-letter country code for the results (Google's `gl` parameter), such as `us`, `gb` or `id`.
-- **Language** (optional): An interface language code (Google's `hl` parameter), such as `en`, `de` or `id`.
-- **Page**: The results page to return, starting at 1.
-
-### Advanced (optional)
-
-- **Result Format**: **Parsed results (JSON)** (default) returns structured data. **Results page HTML** returns the raw Google results page.
-- **Render JavaScript**: Render JavaScript features on the results page. This is slower and rarely needed.
+- **Query** (`query`, required): Search query text, trimmed before sending, containing 1 to 1000 characters.
+- **Country** (`country`, default: omitted): Two-letter country code to search from, sent in lowercase.
+- **Number of Results** (`numResults`, default: 10): Number of search results to request, as an integer from 10 to 100. Fewer results may be returned.
 
 ### Output
 
-- **Output Variable**: Stores the search results. With parsed results, the organic results are in the `organic` list (shortened example):
+- **Output Variable**: The API body contains success, message, a data array, and tokenUsage. Each result includes rank, title, url, description, and source. Shortened example:
 
 ```json
 {
-  "general": {
-    "query": "web scraping",
-    "results_cnt": 10,
-    "language": "en",
-    "location": "us"
-  },
-  "organic": [
+  "success": true,
+  "message": "Example response",
+  "data": [
     {
       "rank": 1,
-      "global_rank": 1,
       "title": "Example result",
-      "link": "https://example.com/",
-      "display_link": "https://example.com › guide",
-      "source": "Example",
-      "description": "A short description of the page.",
-      "icon": "data:image/png;base64,..."
+      "url": "https://example.com",
+      "description": "Example result description.",
+      "source": "example.com"
     }
   ],
-  "pagination": {
-    "current_page": 1,
-    "next_page": 2
-  }
+  "tokenUsage": 1
 }
 ```
 
-The results can also include other sections, such as `people_also_ask`, `navigation` and `sponsored`. With **Results page HTML**, the variable contains the HTML of the results page as text.
+## Request
 
-## Usage Tips
+`GET https://api.mrscraper.com/` with these query fields, in order: `action=websearch`, `query`, [`country`], `numResults`. `country` is omitted unless set. The step waits up to 120 seconds for a response.
 
-- Pass the results to a Generate Text block to pick the most relevant links, or loop over the `organic` list.
-- Combine with the MrScraper Fetch Page connector to read the pages you find.
-- Searches can take a while to complete; allow for this in time-sensitive workflows.
+```
+GET https://api.mrscraper.com/?action=websearch&query=site%3Aexample.com+documentation&country=id&numResults=20
+x-api-token: <API key>
+```
 
-## Troubleshooting
-
-- **Authentication failed**: Check the API key in the MrScraper service settings.
-- **No organic results**: Try a broader query, or remove the region and language settings.
+This action follows the MrScraper Standard Service Reference v1.3 (Web search).

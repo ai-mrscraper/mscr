@@ -1,17 +1,17 @@
 apiVersion: v1
 kind: Action
-id: get-account-status
+id: status
 serviceId: mrscraper
 active: true
 metadata:
-  name: Get Account Status
-  description: Get your MrScraper subscription status, token usage, remaining tokens and rate limits
+  name: Status
+  description: Return the raw account status API response without summarizing, redacting body fields, or adding calculated fields.
   quickHelp: readme.md
 configuration:
   - title: Output
     items:
       - label: Output Variable
         required: true
-        helpText: Variable name to store the account status.
+        helpText: Variable name to store the raw account status API response.
         variable: outputVariable
         type: outputVariableName

@@ -5,67 +5,34 @@ serviceId: mrscraper
 active: true
 metadata:
   name: Web Search
-  description: Search Google with MrScraper and get the organic results as structured data
+  description: Search the web and return ranked results with titles, URLs, descriptions, and sources.
   quickHelp: readme.md
 configuration:
   - title: Search
     items:
       - label: Query
         required: true
-        helpText: The search query to run on Google.
+        helpText: Search query text, trimmed before sending, containing 1 to 1000 characters.
         variable: query
         type: text
-        placeholder: best web scraping tools
-      - label: Region
-        helpText: Optional two-letter country code for the results (Google's gl parameter), for example us, gb or id.
-        variable: region
+        placeholder: site:example.com documentation
+      - label: Country
         required: false
+        helpText: Two-letter country code to search from, sent in lowercase.
+        variable: country
         type: text
         placeholder: us
-      - label: Language
-        helpText: Optional interface language code (Google's hl parameter), for example en, de or id.
-        variable: language
+      - label: Number of Results
         required: false
+        helpText: Number of search results to request, as an integer from 10 to 100. Fewer results may be returned.
+        variable: numResults
         type: text
-        placeholder: en
-      - label: Page
-        helpText: The results page to return, starting at 1.
-        variable: page
-        required: false
-        type: text
-        defaultValue: '1'
-        placeholder: '1'
-  - title: Advanced
-    collapsed: true
-    items:
-      - label: Result Format
-        helpText: Parsed results return structured data with organic results. Results page HTML returns the raw Google results page.
-        variable: format
-        required: false
-        type: select
-        defaultValue: json
-        selectOptions:
-          options:
-            - label: Parsed results (JSON)
-              value: json
-            - label: Results page HTML
-              value: html
-      - label: Render JavaScript
-        helpText: Render JavaScript features on the results page. This is slower and is rarely needed.
-        variable: renderJs
-        required: false
-        type: select
-        defaultValue: 'false'
-        selectOptions:
-          options:
-            - label: No
-              value: 'false'
-            - label: Yes
-              value: 'true'
+        defaultValue: '10'
+        placeholder: '10'
   - title: Output
     items:
       - label: Output Variable
         required: true
-        helpText: Variable name to store the search results.
+        helpText: Variable name to store the API response. The ranked results are in data.
         variable: outputVariable
         type: outputVariableName

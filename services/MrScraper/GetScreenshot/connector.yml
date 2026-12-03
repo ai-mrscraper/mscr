@@ -1,0 +1,84 @@
+apiVersion: v1
+kind: Action
+id: get-screenshot
+serviceId: mrscraper
+active: true
+metadata:
+  name: Get Screenshot
+  description: Capture a base64 PNG screenshot of the full page, the first viewport, or a custom viewport. Browser rendering is always enabled.
+  quickHelp: readme.md
+configuration:
+  - title: Page
+    items:
+      - label: URL
+        required: true
+        helpText: Absolute HTTP or HTTPS URL of the page to process.
+        variable: url
+        type: text
+        placeholder: https://example.com
+      - label: Screenshot
+        required: false
+        helpText: full (default) captures the entire scroll height, top captures the first viewport, or a custom size WIDTHxHEIGHT with optional -ZOOM, e.g. 1280x800 or 1920x1080-75. Width/height 100 to 3840, zoom 25 to 300.
+        variable: screenshot
+        type: text
+        defaultValue: full
+        placeholder: full
+  - title: Options
+    collapsed: true
+    items:
+      - label: Timeout (Seconds)
+        required: false
+        helpText: Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages.
+        variable: timeout
+        type: text
+        defaultValue: '300'
+        placeholder: '300'
+      - label: Wait For Selector
+        required: false
+        helpText: Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true.
+        variable: waitForSelector
+        type: text
+        placeholder: body
+      - label: Geo Code
+        required: false
+        helpText: Two-letter country code to load the page from, sent in lowercase.
+        variable: geoCode
+        type: text
+        placeholder: us
+      - label: Max Age (Milliseconds)
+        required: false
+        helpText: Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape.
+        variable: maxAge
+        type: text
+        defaultValue: '0'
+        placeholder: '0'
+      - label: Max Retries
+        required: false
+        helpText: Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit.
+        variable: maxRetries
+        type: text
+        placeholder: '3'
+      - label: Token Cap
+        required: false
+        helpText: Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit.
+        variable: tokenCap
+        type: text
+        placeholder: '20'
+      - label: Cookies
+        required: false
+        helpText: Cookies to send to the target site, as name=value pairs separated by semicolons (URL-encoded), for pages behind a login session. The gateway sends them as the Cookie header and never forwards the parameter itself. A standard Cookie request header works too; this parameter wins when both are sent. Requests with cookies skip the result cache.
+        variable: cookies
+        type: text
+        placeholder: cookie_name=value
+  - title: Output
+    items:
+      - label: Output Variable
+        required: true
+        helpText: Variable name to store the API response, a JSON object with the base64 PNG screenshot and the page HTML.
+        variable: outputVariable
+        type: outputVariableName
+      - label: Screenshot File Variable
+        required: false
+        helpText: Optional. Variable name to store the URL of the screenshot saved as a PNG file.
+        variable: screenshotFileVariable
+        type: outputVariableName

@@ -15,144 +15,100 @@ export const handler = async ({
     );
   }
 
-  const {
-    query,
-    region,
-    language,
-    page = '1',
-    format = 'json',
-    renderJs = 'false',
-    outputVariable,
-  } = inputs;
+  const { outputVariable } = inputs;
 
-  const searchQuery = String(query ?? '').trim();
-  if (!searchQuery) {
-    throw new Error('Missing Query. Please provide a search query.');
+  // Validate inputs the way the MrScraper SDKs do
+  const query = String(inputs.query ?? '').trim();
+  if (!query || [...query].length > 1000) {
+    throw new Error('query must be 1 to 1000 characters.');
+  }
+  const country = String(inputs.country ?? '').trim();
+  if (country && !/^[a-z]{2}$/i.test(country)) {
+    throw new Error('country must be a two-letter country code.');
+  }
+  const numResultsText = String(inputs.numResults ?? '').trim();
+  const numResults = numResultsText ? Number(numResultsText) : 10;
+  if (
+    !Number.isSafeInteger(numResults) ||
+    numResults < 10 ||
+    numResults > 100
+  ) {
+    throw new Error('numResults must be an integer from 10 to 100.');
   }
 
-  const pageNumber = Number(String(page || '1').trim());
-  if (!Number.isInteger(pageNumber) || pageNumber < 1) {
-    throw new Error('Page must be a whole number of 1 or more.');
+  // Query fields in the documented order; country is omitted unless set.
+  // The HTTP deadline is fixed.
+  const params = new URLSearchParams();
+  params.append('action', 'websearch');
+  params.append('query', query);
+  if (country) {
+    params.append('country', country.toLowerCase());
   }
-
-  const resultFormat = format === 'html' ? 'html' : 'json';
-
-  const requestBody: Record<string, any> = {
-    query: searchQuery,
-    page: pageNumber,
-    format: resultFormat,
-    renderJs: renderJs === 'true',
-  };
-  if (region && String(region).trim()) {
-    requestBody.region = String(region).trim().toLowerCase();
-  }
-  if (language && String(language).trim()) {
-    requestBody.language = String(language).trim();
-  }
+  params.append('numResults', String(numResults));
+  const requestUrl = `https://api.mrscraper.com/?${params.toString()}`;
+  const deadlineSeconds = 120;
 
   // Never echo the API key back in error messages or logs
-  const redact = (text: string) => text.split(apiKey).join('[REDACTED]');
+  const redact = (message: string) => message.split(apiKey).join('[REDACTED]');
 
-  log(
-    `Searching Google for "${searchQuery}" (page ${pageNumber}) with MrScraper...`,
-  );
+  log(`Searching the web for "${query}" with MrScraper...`);
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), deadlineSeconds * 1000);
   try {
-    const response = await fetch(
-      'https://sync.scraper.mrscraper.com/api/google/serp/v2/sync',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-          'x-api-token': apiKey,
-        },
-        body: JSON.stringify(requestBody),
+    // The API key goes in headers only, never in the URL
+    const response = await fetch(requestUrl, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        accept: 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        'x-api-token': apiKey,
       },
-    );
+      signal: controller.signal,
+    });
 
-    const responseText = await response.text();
-
-    if (!response.ok) {
-      if (response.status === 401) {
-        throw new Error(
-          'Authentication failed. Please check your MrScraper API key in the service configuration.',
-        );
-      }
-      if (response.status === 429) {
-        throw new Error(
-          'MrScraper rate limit exceeded. Please try again later.',
-        );
-      }
+    const body = await response.text();
+    if (response.status === 401) {
       throw new Error(
-        `MrScraper search request failed (${response.status}): ${redact(responseText).slice(0, 500)}`,
+        'Unauthorized or invalid token. Please check your MrScraper API key in the service configuration.',
+      );
+    }
+    if (!response.ok) {
+      throw new Error(
+        `MrScraper API error (HTTP ${response.status}): ${body.slice(0, 500)}`,
       );
     }
 
-    // JSON responses look like {success, message, data, tokenUsage}
-    let payload: any = responseText;
-    const contentType = (
-      response.headers.get('content-type') || ''
-    ).toLowerCase();
-    if (contentType.includes('application/json')) {
+    // JSON with success, message, a data array of results, and tokenUsage
+    const contentType = (response.headers.get('content-type') ?? '')
+      .split(';', 1)[0]
+      .trim()
+      .toLowerCase();
+    let data: any = body;
+    if (contentType === 'application/json' || contentType.endsWith('+json')) {
       try {
-        payload = JSON.parse(responseText);
+        data = JSON.parse(body);
       } catch {
         throw new Error(
           'MrScraper returned a response that is not valid JSON.',
         );
       }
     }
-    const isObject = (value: unknown): value is Record<string, any> =>
-      Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-    if (isObject(payload) && payload.success === false) {
-      const detail =
-        typeof payload.message === 'string' && payload.message
-          ? payload.message
-          : 'no details were returned';
-      throw new Error(`MrScraper search failed: ${redact(detail)}`);
-    }
-
-    const results =
-      isObject(payload) && 'data' in payload ? payload.data : payload;
-    const tokenNote =
-      isObject(payload) && payload.tokenUsage !== undefined
-        ? ` (${payload.tokenUsage} tokens used)`
-        : '';
-
-    if (resultFormat === 'json') {
-      if (!isObject(results)) {
-        throw new Error('MrScraper returned no parsed search results.');
-      }
-      const organicCount = Array.isArray(results.organic)
-        ? results.organic.length
-        : 0;
-      log(`Found ${organicCount} organic results${tokenNote}.`);
-      setOutput(outputVariable, results);
-      return;
-    }
-
-    // The results page HTML arrives as {data: {html}} or as a plain string
-    const html =
-      typeof results === 'string'
-        ? results
-        : isObject(results) && typeof results.html === 'string'
-          ? results.html
-          : '';
-    if (!html) {
-      throw new Error('MrScraper returned no results page HTML.');
-    }
+    setOutput(outputVariable, data);
     log(
-      `Retrieved ${html.length} characters of results page HTML${tokenNote}.`,
+      Array.isArray(data?.data)
+        ? `Saved ${data.data.length} search results.`
+        : 'Saved the search response.',
     );
-    setOutput(outputVariable, html);
   } catch (error) {
-    const errorMessage = redact(
-      error instanceof Error ? error.message : String(error),
-    );
-    log(`Error searching Google: ${errorMessage}`);
-    throw new Error(errorMessage);
+    const message = controller.signal.aborted
+      ? `MrScraper did not respond within ${deadlineSeconds} seconds.`
+      : redact(error instanceof Error ? error.message : String(error));
+    log(`Error searching the web: ${message}`);
+    throw new Error(message);
+  } finally {
+    clearTimeout(timer);
   }
 };

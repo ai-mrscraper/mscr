@@ -1,0 +1,136 @@
+apiVersion: v1
+kind: Action
+id: scrape-json
+serviceId: mrscraper
+active: true
+metadata:
+  name: Scrape JSON
+  description: Extract structured JSON from a page using a natural-language prompt.
+  quickHelp: readme.md
+configuration:
+  - title: Page
+    items:
+      - label: URL
+        required: true
+        helpText: Absolute HTTP or HTTPS URL of the page to process.
+        variable: url
+        type: text
+        placeholder: https://example.com
+      - label: Prompt
+        required: false
+        helpText: Describe the data shape you want back (e.g. fields like title, price, rating). This prompt only parses the scraped content. It cannot instruct the scraper flow itself.
+        variable: prompt
+        type: text
+        defaultValue: Extract all data as complete as possible.
+        textOptions:
+          type: multiline
+  - title: Options
+    collapsed: true
+    items:
+      - label: HTML
+        required: false
+        helpText: Whether to include the page HTML in the response.
+        variable: html
+        type: select
+        defaultValue: 'true'
+        selectOptions:
+          options:
+            - label: 'True'
+              value: 'true'
+            - label: 'False'
+              value: 'false'
+      - label: Browser Rendering
+        required: false
+        helpText: 'Whether to load the page in a browser: true enables it, false disables it unless required. Omit to try without a browser first and switch automatically if blocked. waitForSelector forces true.'
+        variable: browserRendering
+        type: select
+        defaultValue: omit
+        selectOptions:
+          options:
+            - label: Omit
+              value: omit
+            - label: 'True'
+              value: 'true'
+            - label: 'False'
+              value: 'false'
+      - label: Timeout (Seconds)
+        required: false
+        helpText: Maximum seconds to wait for the page to fully load before the request times out. Increase for slow or complex pages.
+        variable: timeout
+        type: text
+        defaultValue: '300'
+        placeholder: '300'
+      - label: Warm Start
+        required: false
+        helpText: Warm up session before going directly to the target URL.
+        variable: warmStart
+        type: select
+        defaultValue: 'false'
+        selectOptions:
+          options:
+            - label: 'False'
+              value: 'false'
+            - label: 'True'
+              value: 'true'
+      - label: Block Resources
+        required: false
+        helpText: Block images, fonts, and stylesheets from loading. Speeds up scraping and reduces bandwidth usage.
+        variable: blockResources
+        type: select
+        defaultValue: 'false'
+        selectOptions:
+          options:
+            - label: 'False'
+              value: 'false'
+            - label: 'True'
+              value: 'true'
+      - label: Wait For Selector
+        required: false
+        helpText: Pause until a specific CSS selector or text appears on the page. Useful for content that loads asynchronously after the initial page load. Requires a rendered page. Setting this parameter automatically forces browserRendering to true.
+        variable: waitForSelector
+        type: text
+        placeholder: body
+      - label: Geo Code
+        required: false
+        helpText: Two-letter country code to load the page from, sent in lowercase.
+        variable: geoCode
+        type: text
+        placeholder: us
+      - label: Max Age (Milliseconds)
+        required: false
+        helpText: Return a cached result of the same request when it is newer than the selected age. Set to 0 to always fetch fresh results. A cached result costs the same tokens as the original scrape.
+        variable: maxAge
+        type: text
+        defaultValue: '0'
+        placeholder: '0'
+      - label: Max Retries
+        required: false
+        helpText: Maximum number of retries, as a nonnegative integer. Omit this parameter for no limit.
+        variable: maxRetries
+        type: text
+        placeholder: '3'
+      - label: Screenshot
+        required: false
+        helpText: Whether to include a base64 screenshot in the response.
+        variable: screenshot
+        type: select
+        defaultValue: 'false'
+        selectOptions:
+          options:
+            - label: 'False'
+              value: 'false'
+            - label: 'True'
+              value: 'true'
+      - label: Token Cap
+        required: false
+        helpText: Maximum total tokens the scrape and its retries can use. Automatic retries are bounded by this cap, so the total tokens for a single run stay at or below the value you set. Omit for no limit.
+        variable: tokenCap
+        type: text
+        placeholder: '20'
+  - title: Output
+    items:
+      - label: Output Variable
+        required: true
+        helpText: Variable name to store the API response. The extracted data is in data.
+        variable: outputVariable
+        type: outputVariableName

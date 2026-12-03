@@ -1,215 +1,147 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import runConnector from '../../../src/utils/testHarness';
 
+// All HTTP calls are mocked; these tests never reach the live API.
+beforeEach(() => {
+  process.env.apiKey = 'test-api-key';
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-test('searches Google and saves parsed results to the output variable', async () => {
-  process.env.apiKey = 'test-api-key';
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8' },
+  });
 
-  // Shape of a recorded live JSON response, shortened
-  const results = {
-    general: {
-      query: 'web scraping',
-      results_cnt: 10,
-      language: 'en',
-      location: 'us',
+const results = {
+  success: true,
+  message: 'Example response',
+  data: [
+    {
+      rank: 1,
+      title: 'Example result',
+      url: 'https://example.com',
+      description: 'Example result description.',
+      source: 'example.com',
     },
-    organic: [
-      {
-        link: 'https://example.com/guide',
-        source: 'Example',
-        display_link: 'https://example.com › guide',
-        title: 'Web Scraping Guide',
-        description: 'Learn web scraping.',
-        icon: 'data:image/png;base64,iVBORw0KGgo=',
-        rank: 1,
-        global_rank: 1,
-      },
-    ],
-    pagination: { current_page: 2, next_page: 3 },
-  };
-  const fetchMock = vi.fn().mockResolvedValue(
-    new Response(
-      JSON.stringify({
-        success: true,
-        message: 'Successfully scraped',
-        data: results,
-        tokenUsage: 1,
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json; charset=utf-8' },
-      },
-    ),
-  );
+  ],
+  tokenUsage: 1,
+};
+
+test('sends the documented request and saves the results', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(jsonResponse(results));
   vi.stubGlobal('fetch', fetchMock);
 
   const { handler } = await import('./handler.ts');
   const ctx = await runConnector(handler, {
-    query: 'web scraping',
-    region: 'US',
-    language: 'en',
-    page: '2',
+    query: '  web scraping  ',
     outputVariable: 'results',
   });
 
   expect(ctx.outputs['results']).toEqual(results);
-  expect(ctx.outputs['results'].organic[0].link).toBe(
-    'https://example.com/guide',
-  );
 
   const [requestUrl, init] = fetchMock.mock.calls[0];
-  expect(requestUrl).toBe(
-    'https://sync.scraper.mrscraper.com/api/google/serp/v2/sync',
-  );
-  expect(init.method).toBe('POST');
-  expect(init.headers.Authorization).toBe('Bearer test-api-key');
+  const sent = new URL(requestUrl);
+  expect(sent.origin + sent.pathname).toBe('https://api.mrscraper.com/');
+  // The query is trimmed, country is omitted, numResults defaults to 10
+  expect([...sent.searchParams]).toEqual([
+    ['action', 'websearch'],
+    ['query', 'web scraping'],
+    ['numResults', '10'],
+  ]);
+  expect(requestUrl).not.toContain('test-api-key');
+  expect(init.method).toBe('GET');
   expect(init.headers['x-api-token']).toBe('test-api-key');
-  expect(JSON.parse(init.body)).toEqual({
-    query: 'web scraping',
-    region: 'us',
-    language: 'en',
-    page: 2,
-    format: 'json',
-    renderJs: false,
-  });
+  expect(init.headers.Authorization).toBe('Bearer test-api-key');
 });
 
-test('returns the results page HTML as text when requested', async () => {
-  process.env.apiKey = 'test-api-key';
-
-  // The API wraps the results page HTML in a JSON envelope
-  const fetchMock = vi.fn().mockResolvedValue(
-    new Response(
-      JSON.stringify({
-        success: true,
-        message: 'Successfully scraped',
-        data: { html: '<html>results</html>' },
-        tokenUsage: 1,
-      }),
-      {
-        status: 200,
-        headers: { 'content-type': 'application/json; charset=utf-8' },
-      },
-    ),
-  );
+test('matches the standard example request', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(jsonResponse(results));
   vi.stubGlobal('fetch', fetchMock);
 
   const { handler } = await import('./handler.ts');
-  const ctx = await runConnector(handler, {
-    query: 'web scraping',
-    format: 'html',
-    renderJs: 'true',
+  await runConnector(handler, {
+    query: 'site:example.com documentation',
+    country: 'ID',
+    numResults: '20',
     outputVariable: 'results',
   });
 
-  expect(ctx.outputs['results']).toBe('<html>results</html>');
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
-    query: 'web scraping',
-    page: 1,
-    format: 'html',
-    renderJs: true,
-  });
-});
-
-test('accepts a plain HTML response body', async () => {
-  process.env.apiKey = 'test-api-key';
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue(
-      new Response('<html>results</html>', {
-        status: 200,
-        headers: { 'content-type': 'text/html' },
-      }),
-    ),
+  expect(fetchMock.mock.calls[0][0]).toBe(
+    'https://api.mrscraper.com/?action=websearch&query=site%3Aexample.com+documentation&country=id&numResults=20',
   );
-
-  const { handler } = await import('./handler.ts');
-  const ctx = await runConnector(handler, {
-    query: 'web scraping',
-    format: 'html',
-    outputVariable: 'results',
-  });
-
-  expect(ctx.outputs['results']).toBe('<html>results</html>');
-});
-
-test('reports an unsuccessful search', async () => {
-  process.env.apiKey = 'test-api-key';
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({ success: false, message: 'Search could not run' }),
-        {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        },
-      ),
-    ),
-  );
-
-  const { handler } = await import('./handler.ts');
-  await expect(
-    runConnector(handler, { query: 'web scraping', outputVariable: 'results' }),
-  ).rejects.toThrow('MrScraper search failed: Search could not run');
 });
 
 test('rejects invalid inputs before calling the API', async () => {
-  process.env.apiKey = 'test-api-key';
   const fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
 
   const { handler } = await import('./handler.ts');
-  await expect(
-    runConnector(handler, { query: ' ', outputVariable: 'results' }),
-  ).rejects.toThrow('Missing Query');
-  await expect(
+  const run = (inputs: Record<string, unknown>) =>
     runConnector(handler, {
       query: 'web scraping',
-      page: '0',
       outputVariable: 'results',
-    }),
-  ).rejects.toThrow('Page');
+      ...inputs,
+    });
+
+  await expect(run({ query: '   ' })).rejects.toThrow(
+    'query must be 1 to 1000 characters',
+  );
+  await expect(run({ query: 'q'.repeat(1001) })).rejects.toThrow('query');
+  await expect(run({ country: 'usa' })).rejects.toThrow('country');
+  await expect(run({ numResults: '9' })).rejects.toThrow(
+    'numResults must be an integer from 10 to 100',
+  );
+  await expect(run({ numResults: '101' })).rejects.toThrow('numResults');
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test('reports an invalid API key', async () => {
-  process.env.apiKey = 'test-api-key';
+test('reports API errors without the API key', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ message: 'Unauthorized' }), {
-        status: 401,
-        headers: { 'content-type': 'application/json' },
-      }),
-    ),
+    vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ message: 'Unauthorized' }, 401))
+      .mockResolvedValueOnce(
+        jsonResponse({ message: 'Too many requests for test-api-key' }, 429),
+      ),
   );
 
   const { handler } = await import('./handler.ts');
-  await expect(
-    runConnector(handler, { query: 'web scraping', outputVariable: 'results' }),
-  ).rejects.toThrow('Authentication failed');
+  const run = () =>
+    runConnector(handler, { query: 'web scraping', outputVariable: 'r' });
+  await expect(run()).rejects.toThrow('Unauthorized or invalid token');
+  const error = await run().catch((err: Error) => err);
+  expect((error as Error).message).toContain('HTTP 429');
+  expect((error as Error).message).not.toContain('test-api-key');
 });
 
-// Live check against the real API; runs only when MRSCRAPER_API_KEY is set.
-test.skipIf(!process.env.MRSCRAPER_API_KEY)(
-  'searches Google live',
-  async () => {
-    process.env.apiKey = process.env.MRSCRAPER_API_KEY;
+test('stops waiting after the fixed 120 second deadline', async () => {
+  vi.useFakeTimers();
+  const fetchMock = vi.fn(
+    (_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () =>
+          reject(new Error('aborted')),
+        );
+      }),
+  );
+  vi.stubGlobal('fetch', fetchMock);
 
-    const { handler } = await import('./handler.ts');
-    const ctx = await runConnector(handler, {
-      query: 'web scraping',
-      region: 'us',
-      language: 'en',
-      outputVariable: 'results',
-    });
+  const { handler } = await import('./handler.ts');
+  const result = runConnector(handler, {
+    query: 'web scraping',
+    outputVariable: 'results',
+  }).catch((err: Error) => err);
 
-    expect(ctx.outputs['results']).toBeTruthy();
-    expect(Array.isArray(ctx.outputs['results'].organic)).toBe(true);
-  },
-  300_000,
-);
+  await vi.advanceTimersByTimeAsync(119_999);
+  expect(fetchMock.mock.calls[0][1].signal?.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(((await result) as Error).message).toBe(
+    'MrScraper did not respond within 120 seconds.',
+  );
+});
